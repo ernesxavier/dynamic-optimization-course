@@ -72,6 +72,14 @@ Antes de usar la teoría, el mejor reparto se puede encontrar **por fuerza
 bruta**: se prueban 400 repartos y se queda el que da más producto.
 """
 
+# ╔═╡ a94fec62-cf04-11f1-8a2f-8d7408f7edbc
+mejor = let
+    x1s = range(0, B, length = 400)                  # repartos posibles
+    total = producto.(x1s, B .- x1s, a1, a2)         # producto de cada uno
+    i = argmax(total)
+    (x1 = x1s[i], x2 = B - x1s[i], producto = total[i])
+end
+
 # ╔═╡ a94fec76-cf04-11f1-8fff-e3efd0038973
 md"""
 **Mueve** ``B`` por debajo de 1, y prueba regiones muy distintas
@@ -112,6 +120,29 @@ iguala los productos marginales: la curva de nivel (azul) toca la recta del
 presupuesto (naranja, sólida donde es factible).
 """
 
+# ╔═╡ a94fecb4-cf04-11f1-af20-b51c1e3b0b3f
+let
+    xl1, xl2, λl = lagrange_interior(a1, a2, B)
+    aviso = xl2 < 0 ?
+        md"""
+        !!! danger "No es factible"
+            Con ``B`` = $(B), Lagrange recomienda ``x_2`` = $(round(xl2, digits = 2)):
+            **desinvertir** en la región 2. Hacen falta las condiciones de
+            Kuhn-Tucker (sección 4).
+        """ :
+        md"""
+        !!! correct "Factible"
+            Con ``B`` = $(B): ``x_1`` = $(round(xl1, digits = 2)),
+            ``x_2`` = $(round(xl2, digits = 2)) y ``\lambda`` = $(round(λl, digits = 3)).
+        """
+    md"""
+    $(aviso)
+
+    **Mueve** ``B`` hacia abajo. **Observa** en qué valor el punto sale del
+    cuadrante factible: es el umbral ``\bar B = a_1/a_2 - 1`` de las notas.
+    """
+end
+
 # ╔═╡ a94fecbc-cf04-11f1-ae47-5ded3503d99f
 md"""
 ## 3. El multiplicador como precio sombra
@@ -122,6 +153,21 @@ multiplicador ``\lambda(B)`` para cada tamaño del fondo (notas, sección
 elegido.
 """
 
+# ╔═╡ a94fecd0-cf04-11f1-b7a4-b1428ade8356
+let
+    h = 0.01
+    λ = reparto_ref(a1, a2, B)[3]
+    dif = (valor_ref(a1, a2, B + h) - valor_ref(a1, a2, B)) / h
+    md"""
+    **Comprobación numérica:** con ``B`` = $(B), aumentar el fondo en
+    ``h = 0.01`` aumenta el producto en ``\Delta V/h`` = $(round(dif, digits = 4));
+    el multiplicador vale ``\lambda`` = $(round(λ, digits = 4)).
+
+    **Observa** que ``V`` es cóncava y que ``\lambda`` es continuo en el umbral,
+    aunque la fórmula del reparto cambia ahí.
+    """
+end
+
 # ╔═╡ a94fecda-cf04-11f1-99e8-8d4881e186e8
 md"""
 ## 4. Kuhn-Tucker: soluciones de esquina
@@ -130,6 +176,36 @@ md"""
 condiciones de Kuhn-Tucker en la solución óptima: en cada renglón, el
 producto de la última columna debe ser cero (holgura complementaria).
 """
+
+# ╔═╡ a94fecda-cf04-11f1-8208-1f8900ade9f1
+let
+    x1, x2, λ = reparto_ref(a1, a2, B)
+    d1, d2 = a1 / (1 + x1) - λ, a2 / (1 + x2) - λ
+    holgura = B - x1 - x2
+    r(v) = round(v, digits = 4) + 0.0
+    mensaje = x2 == 0 ?
+        md"""
+        La región 2 no recibe nada: su derivada es **negativa**, $(r(d2)). El
+        primer peso invertido en ella rendiría ``a_2`` = $(a2), menos que el
+        valor de un peso del fondo, ``\lambda`` = $(r(λ)).
+        """ :
+        md"""
+        Las dos regiones reciben inversión: en ambas, el producto marginal
+        iguala el precio sombra del fondo, ``\lambda`` = $(r(λ)).
+        """
+    md"""
+    | | Variable | ``\partial\mathcal{L}/\partial x_i`` o holgura | Producto (debe ser 0) |
+    |:---|---:|---:|---:|
+    | Región 1 | ``x_1`` = $(r(x1)) | $(r(d1)) | $(r(x1 * d1)) |
+    | Región 2 | ``x_2`` = $(r(x2)) | $(r(d2)) | $(r(x2 * d2)) |
+    | Fondo | ``\lambda`` = $(r(λ)) | ``B - x_1 - x_2`` = $(r(holgura)) | $(r(λ * holgura)) |
+
+    $(mensaje)
+
+    La fórmula de Kuhn-Tucker da ``x_1`` = $(r(x1)); la búsqueda por fuerza
+    bruta de la sección 0 dio $(r(mejor.x1)).
+    """
+end
 
 # ╔═╡ a94fece6-cf04-11f1-8d6f-6351e6c0e189
 md"""
@@ -186,6 +262,11 @@ function reparto_optimo(a1, a2, B)
     missing  # reemplaza esta línea
 end
 
+# ╔═╡ a94fed2a-cf04-11f1-b2d9-19ad9201c499
+verificar(() -> [reparto_optimo(c...) for c in CASOS],
+          [collect(reparto_ref(c...)) for c in CASOS];
+          pista = md"Calcula `B̄ = a1 / a2 - 1`. Si `B <= B̄`, devuelve `[B, 0.0, a1 / (1 + B)]`. Si no, `λ = (a1 + a2) / (B + 2)`, `x1 = a1 / λ - 1` y `x2 = B - x1`.")
+
 # ╔═╡ a94fed34-cf04-11f1-bf2a-f7721b9badc8
 md"""
 **2.** Escribe `precio_sombra_numerico(a1, a2, B; h = 1e-5)`, que aproxime
@@ -198,6 +279,12 @@ compara tu resultado con ``\lambda``.
 function precio_sombra_numerico(a1, a2, B; h = 1e-5)
     missing  # reemplaza esta línea
 end
+
+# ╔═╡ a94fed3e-cf04-11f1-b11d-abb12e0167b6
+verificar(() -> [precio_sombra_numerico(c...) for c in CASOS],
+          [reparto_ref(c...)[3] for c in CASOS];
+          rtol = 1e-5,
+          pista = md"Devuelve `(valor_ref(a1, a2, B + h) - valor_ref(a1, a2, B - h)) / (2h)`.")
 
 # ╔═╡ a94fed46-cf04-11f1-958f-a1ce7a10016f
 md"""
@@ -213,6 +300,12 @@ decrece con ``\lambda``.
 function llenado_de_agua(a, B)
     missing  # reemplaza esta línea
 end
+
+# ╔═╡ a94fed5c-cf04-11f1-a1f8-a1c080004cb3
+verificar(() -> llenado_de_agua([3.0, 2.0, 1.0, 0.5], 2.0),
+          llenado_de_agua_ref([3.0, 2.0, 1.0, 0.5], 2.0);
+          rtol = 1e-6,
+          pista = md"Busca ``\lambda`` entre `sum(a) / (B + length(a))` (ahí la suma es al menos `B`) y `maximum(a)` (ahí es 0). En cada paso, calcula `x = max.(a ./ λ .- 1, 0)` y compara `sum(x)` con `B`.")
 
 # ╔═╡ a94fed66-cf04-11f1-a700-bbd9fb42ea2a
 md"""
@@ -257,6 +350,65 @@ begin
     const GRIS    = "#52514e"   # referencias
     const TINTA   = "#0b0b0b"   # óptimo
 end;
+
+# ╔═╡ a94fec6c-cf04-11f1-bf34-39c6e935d3f3
+let
+    x1s = range(0, B, length = 400)
+    total = producto.(x1s, B .- x1s, a1, a2)
+    p = plot(x1s, total; color = AZUL, lw = 2,
+             xlabel = "inversión en la región 1, x₁ (la región 2 recibe B − x₁)",
+             ylabel = "producto total",
+             title = "Producto total según el reparto del fondo B = $B")
+    scatter!(p, [mejor.x1], [mejor.producto]; color = NARANJA, ms = 6, msw = 0)
+    annotate!(p, mejor.x1, mejor.producto, text("  mejor reparto", 8, :left, NARANJA))
+end
+
+# ╔═╡ a94fec8a-cf04-11f1-b22e-61e4d2b97787
+let
+    xs = range(0, 10, length = 200)
+    p = contour(xs, xs, (u, v) -> producto(u, v, a1, a2); levels = 8, color = :blues,
+                colorbar = false, xlabel = "x₁", ylabel = "x₂", aspect_ratio = :equal,
+                xlims = (0, 10), ylims = (0, 10), size = (480, 440), grid = false,
+                title = "Curvas de nivel de f y su gradiente")
+    puntos = [(u, v) for u in 1:2:9 for v in 1:2:9]
+    g = [gradiente(u, v, a1, a2) for (u, v) in puntos]
+    escala = 1.4 / maximum(hypot(gi...) for gi in g)
+    quiver!(p, first.(puntos), last.(puntos);
+            quiver = (escala .* first.(g), escala .* last.(g)), color = NARANJA, lw = 1.5)
+end
+
+# ╔═╡ a94fecb4-cf04-11f1-bcad-c9363afff3f6
+let
+    xl1, xl2, _ = lagrange_interior(a1, a2, B)
+    xs = range(-0.95, 11, length = 300)
+    p = contour(xs, xs, (u, v) -> producto(u, v, a1, a2);
+                levels = [producto(xl1, xl2, a1, a2)], color = AZUL, lw = 2,
+                colorbar = false, xlims = (-1, 11), ylims = (-1, 11),
+                aspect_ratio = :equal, size = (480, 440), grid = false,
+                xlabel = "x₁", ylabel = "x₂", title = "Solución de Lagrange")
+    hline!(p, [0]; color = GRIS, lw = 1)
+    vline!(p, [0]; color = GRIS, lw = 1)
+    plot!(p, [-1, B + 1], [B + 1, -1]; color = NARANJA, lw = 1, ls = :dash)
+    plot!(p, [0, B], [B, 0]; color = NARANJA, lw = 2.5)
+    scatter!(p, [xl1], [xl2]; color = xl2 < 0 ? :red : TINTA, ms = 6, msw = 0)
+end
+
+# ╔═╡ a94fecc6-cf04-11f1-9428-a1916f5067e1
+let
+    Bs = range(0.01, 10, length = 400)
+    V = [valor_ref(a1, a2, b) for b in Bs]
+    λs = [reparto_ref(a1, a2, b)[3] for b in Bs]
+    B̄ = umbral(a1, a2)
+    p1 = plot(Bs, V; color = AZUL, lw = 2, xlabel = "fondo B", ylabel = "V(B)",
+              title = "Valor óptimo")
+    p2 = plot(Bs, λs; color = AZUL, lw = 2, xlabel = "fondo B", ylabel = "λ(B)",
+              title = "Precio sombra del fondo")
+    for p in (p1, p2)
+        B̄ <= 10 && vline!(p, [B̄]; color = GRIS, ls = :dash, lw = 1)
+        vline!(p, [B]; color = NARANJA, lw = 1.5)
+    end
+    plot(p1, p2; layout = (1, 2), size = (760, 320))
+end
 
 # ╔═╡ a94fecee-cf04-11f1-b675-a1209a06f419
 let
@@ -306,43 +458,9 @@ end
 "Producto total de las dos regiones: a₁ ln(1 + x₁) + a₂ ln(1 + x₂)."
 producto(x1, x2, a1, a2) = a1 * log1p(x1) + a2 * log1p(x2)
 
-# ╔═╡ a94fec62-cf04-11f1-8a2f-8d7408f7edbc
-mejor = let
-    x1s = range(0, B, length = 400)                  # repartos posibles
-    total = producto.(x1s, B .- x1s, a1, a2)         # producto de cada uno
-    i = argmax(total)
-    (x1 = x1s[i], x2 = B - x1s[i], producto = total[i])
-end
-
-# ╔═╡ a94fec6c-cf04-11f1-bf34-39c6e935d3f3
-let
-    x1s = range(0, B, length = 400)
-    total = producto.(x1s, B .- x1s, a1, a2)
-    p = plot(x1s, total; color = AZUL, lw = 2,
-             xlabel = "inversión en la región 1, x₁ (la región 2 recibe B − x₁)",
-             ylabel = "producto total",
-             title = "Producto total según el reparto del fondo B = $B")
-    scatter!(p, [mejor.x1], [mejor.producto]; color = NARANJA, ms = 6, msw = 0)
-    annotate!(p, mejor.x1, mejor.producto, text("  mejor reparto", 8, :left, NARANJA))
-end
-
 # ╔═╡ a94fed84-cf04-11f1-bd41-e30983a9c93a
 "Gradiente del producto total (productos marginales de cada región)."
 gradiente(x1, x2, a1, a2) = (a1 / (1 + x1), a2 / (1 + x2))
-
-# ╔═╡ a94fec8a-cf04-11f1-b22e-61e4d2b97787
-let
-    xs = range(0, 10, length = 200)
-    p = contour(xs, xs, (u, v) -> producto(u, v, a1, a2); levels = 8, color = :blues,
-                colorbar = false, xlabel = "x₁", ylabel = "x₂", aspect_ratio = :equal,
-                xlims = (0, 10), ylims = (0, 10), size = (480, 440), grid = false,
-                title = "Curvas de nivel de f y su gradiente")
-    puntos = [(u, v) for u in 1:2:9 for v in 1:2:9]
-    g = [gradiente(u, v, a1, a2) for (u, v) in puntos]
-    escala = 1.4 / maximum(hypot(gi...) for gi in g)
-    quiver!(p, first.(puntos), last.(puntos);
-            quiver = (escala .* first.(g), escala .* last.(g)), color = NARANJA, lw = 1.5)
-end
 
 # ╔═╡ a94fed8e-cf04-11f1-974c-bdfcf57ca213
 "Umbral del fondo a partir del cual la región menos productiva recibe inversión."
@@ -355,45 +473,6 @@ function lagrange_interior(a1, a2, B)
     (a1 / λ - 1, a2 / λ - 1, λ)
 end
 
-# ╔═╡ a94fecb4-cf04-11f1-bcad-c9363afff3f6
-let
-    xl1, xl2, _ = lagrange_interior(a1, a2, B)
-    xs = range(-0.95, 11, length = 300)
-    p = contour(xs, xs, (u, v) -> producto(u, v, a1, a2);
-                levels = [producto(xl1, xl2, a1, a2)], color = AZUL, lw = 2,
-                colorbar = false, xlims = (-1, 11), ylims = (-1, 11),
-                aspect_ratio = :equal, size = (480, 440), grid = false,
-                xlabel = "x₁", ylabel = "x₂", title = "Solución de Lagrange")
-    hline!(p, [0]; color = GRIS, lw = 1)
-    vline!(p, [0]; color = GRIS, lw = 1)
-    plot!(p, [-1, B + 1], [B + 1, -1]; color = NARANJA, lw = 1, ls = :dash)
-    plot!(p, [0, B], [B, 0]; color = NARANJA, lw = 2.5)
-    scatter!(p, [xl1], [xl2]; color = xl2 < 0 ? :red : TINTA, ms = 6, msw = 0)
-end
-
-# ╔═╡ a94fecb4-cf04-11f1-af20-b51c1e3b0b3f
-let
-    xl1, xl2, λl = lagrange_interior(a1, a2, B)
-    aviso = xl2 < 0 ?
-        md"""
-        !!! danger "No es factible"
-            Con ``B`` = $(B), Lagrange recomienda ``x_2`` = $(round(xl2, digits = 2)):
-            **desinvertir** en la región 2. Hacen falta las condiciones de
-            Kuhn-Tucker (sección 4).
-        """ :
-        md"""
-        !!! correct "Factible"
-            Con ``B`` = $(B): ``x_1`` = $(round(xl1, digits = 2)),
-            ``x_2`` = $(round(xl2, digits = 2)) y ``\lambda`` = $(round(λl, digits = 3)).
-        """
-    md"""
-    $(aviso)
-
-    **Mueve** ``B`` hacia abajo. **Observa** en qué valor el punto sale del
-    cuadrante factible: es el umbral ``\bar B = a_1/a_2 - 1`` de las notas.
-    """
-end
-
 # ╔═╡ a94feda2-cf04-11f1-81c2-6932afbf8875
 "Reparto óptimo con Kuhn-Tucker: (x₁, x₂, λ). Funciona con cualquier orden de a₁ y a₂."
 function reparto_ref(a1, a2, B)
@@ -404,73 +483,11 @@ function reparto_ref(a1, a2, B)
     B <= umbral(a1, a2) ? (B, 0.0, a1 / (1 + B)) : lagrange_interior(a1, a2, B)
 end
 
-# ╔═╡ a94fecda-cf04-11f1-8208-1f8900ade9f1
-let
-    x1, x2, λ = reparto_ref(a1, a2, B)
-    d1, d2 = a1 / (1 + x1) - λ, a2 / (1 + x2) - λ
-    holgura = B - x1 - x2
-    r(v) = round(v, digits = 4) + 0.0
-    mensaje = x2 == 0 ?
-        md"""
-        La región 2 no recibe nada: su derivada es **negativa**, $(r(d2)). El
-        primer peso invertido en ella rendiría ``a_2`` = $(a2), menos que el
-        valor de un peso del fondo, ``\lambda`` = $(r(λ)).
-        """ :
-        md"""
-        Las dos regiones reciben inversión: en ambas, el producto marginal
-        iguala el precio sombra del fondo, ``\lambda`` = $(r(λ)).
-        """
-    md"""
-    | | Variable | ``\partial\mathcal{L}/\partial x_i`` o holgura | Producto (debe ser 0) |
-    |:---|---:|---:|---:|
-    | Región 1 | ``x_1`` = $(r(x1)) | $(r(d1)) | $(r(x1 * d1)) |
-    | Región 2 | ``x_2`` = $(r(x2)) | $(r(d2)) | $(r(x2 * d2)) |
-    | Fondo | ``\lambda`` = $(r(λ)) | ``B - x_1 - x_2`` = $(r(holgura)) | $(r(λ * holgura)) |
-
-    $(mensaje)
-
-    La fórmula de Kuhn-Tucker da ``x_1`` = $(r(x1)); la búsqueda por fuerza
-    bruta de la sección 0 dio $(r(mejor.x1)).
-    """
-end
-
 # ╔═╡ a94fedac-cf04-11f1-923e-2bf0d99b373c
 "Valor óptimo V(B): el producto total con el reparto óptimo."
 function valor_ref(a1, a2, B)
     x1, x2, _ = reparto_ref(a1, a2, B)
     producto(x1, x2, a1, a2)
-end
-
-# ╔═╡ a94fecc6-cf04-11f1-9428-a1916f5067e1
-let
-    Bs = range(0.01, 10, length = 400)
-    V = [valor_ref(a1, a2, b) for b in Bs]
-    λs = [reparto_ref(a1, a2, b)[3] for b in Bs]
-    B̄ = umbral(a1, a2)
-    p1 = plot(Bs, V; color = AZUL, lw = 2, xlabel = "fondo B", ylabel = "V(B)",
-              title = "Valor óptimo")
-    p2 = plot(Bs, λs; color = AZUL, lw = 2, xlabel = "fondo B", ylabel = "λ(B)",
-              title = "Precio sombra del fondo")
-    for p in (p1, p2)
-        B̄ <= 10 && vline!(p, [B̄]; color = GRIS, ls = :dash, lw = 1)
-        vline!(p, [B]; color = NARANJA, lw = 1.5)
-    end
-    plot(p1, p2; layout = (1, 2), size = (760, 320))
-end
-
-# ╔═╡ a94fecd0-cf04-11f1-b7a4-b1428ade8356
-let
-    h = 0.01
-    λ = reparto_ref(a1, a2, B)[3]
-    dif = (valor_ref(a1, a2, B + h) - valor_ref(a1, a2, B)) / h
-    md"""
-    **Comprobación numérica:** con ``B`` = $(B), aumentar el fondo en
-    ``h = 0.01`` aumenta el producto en ``\Delta V/h`` = $(round(dif, digits = 4));
-    el multiplicador vale ``\lambda`` = $(round(λ, digits = 4)).
-
-    **Observa** que ``V`` es cóncava y que ``\lambda`` es continuo en el umbral,
-    aunque la fórmula del reparto cambia ahí.
-    """
 end
 
 # ╔═╡ a94fedac-cf04-11f1-8a74-cf473efb2132
@@ -510,23 +527,6 @@ function verificar(f, esperado; rtol = 1e-8, pista = md"")
         caja("danger", "Todavía no", pista)
     end
 end
-
-# ╔═╡ a94fed2a-cf04-11f1-b2d9-19ad9201c499
-verificar(() -> [reparto_optimo(c...) for c in CASOS],
-          [collect(reparto_ref(c...)) for c in CASOS];
-          pista = md"Calcula `B̄ = a1 / a2 - 1`. Si `B <= B̄`, devuelve `[B, 0.0, a1 / (1 + B)]`. Si no, `λ = (a1 + a2) / (B + 2)`, `x1 = a1 / λ - 1` y `x2 = B - x1`.")
-
-# ╔═╡ a94fed3e-cf04-11f1-b11d-abb12e0167b6
-verificar(() -> [precio_sombra_numerico(c...) for c in CASOS],
-          [reparto_ref(c...)[3] for c in CASOS];
-          rtol = 1e-5,
-          pista = md"Devuelve `(valor_ref(a1, a2, B + h) - valor_ref(a1, a2, B - h)) / (2h)`.")
-
-# ╔═╡ a94fed5c-cf04-11f1-a1f8-a1c080004cb3
-verificar(() -> llenado_de_agua([3.0, 2.0, 1.0, 0.5], 2.0),
-          llenado_de_agua_ref([3.0, 2.0, 1.0, 0.5], 2.0);
-          rtol = 1e-6,
-          pista = md"Busca ``\lambda`` entre `sum(a) / (B + length(a))` (ahí la suma es al menos `B`) y `maximum(a)` (ahí es 0). En cada paso, calcula `x = max.(a ./ λ .- 1, 0)` y compara `sum(x)` con `B`.")
 
 # ╔═╡ Cell order:
 # ╟─a94fec10-cf04-11f1-a8a1-b3b3d2b00ed8
